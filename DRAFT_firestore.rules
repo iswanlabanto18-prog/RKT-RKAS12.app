@@ -1,0 +1,235 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email == 'mardelinahusain3@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidActivityList(listVal) {
+      return listVal is list &&
+        listVal.size() <= 15 &&
+        (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() >= 1 && listVal[0].size() <= 400));
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        isValidString(data.displayName, 1, 160) &&
+        isValidString(data.email, 3, 200) &&
+        data.email == request.auth.token.email &&
+        data.role in ['operator', 'kepsek'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspace(data) {
+      return data.keys().hasAll([
+          'ownerId', 'schoolName', 'npsn', 'academicYear', 'location',
+          'signatureDate', 'principalName', 'principalNip', 'seededTemplate',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'schoolName', 'npsn', 'academicYear', 'location',
+          'signatureDate', 'principalName', 'principalNip', 'seededTemplate',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isValidString(data.schoolName, 3, 200) &&
+        data.npsn is string && data.npsn.size() == 8 && data.npsn.matches('^[0-9]{8}$') &&
+        isValidString(data.academicYear, 4, 10) &&
+        isValidString(data.location, 2, 120) &&
+        isValidString(data.signatureDate, 4, 60) &&
+        isValidString(data.principalName, 3, 160) &&
+        isValidString(data.principalNip, 0, 50) &&
+        data.seededTemplate is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRktItem(data, workspaceId) {
+      return data.keys().hasAll([
+          'ownerId', 'workspaceId', 'orderNo', 'indicator', 'indicatorScore',
+          'indicatorLevel', 'issueSummary', 'rootCause', 'improvementActivity',
+          'costedActivities', 'nonCostedActivities', 'arkasNote', 'timeline',
+          'progressStatus', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'workspaceId', 'orderNo', 'indicator', 'indicatorScore',
+          'indicatorLevel', 'issueSummary', 'rootCause', 'improvementActivity',
+          'costedActivities', 'nonCostedActivities', 'arkasNote', 'timeline',
+          'progressStatus', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isValidId(data.workspaceId) &&
+        data.workspaceId == workspaceId &&
+        data.orderNo is int && data.orderNo >= 1 && data.orderNo <= 500 &&
+        isValidString(data.indicator, 2, 200) &&
+        isValidString(data.indicatorScore, 0, 40) &&
+        data.indicatorLevel in ['Kurang', 'Sedang', 'Baik', 'Operasional'] &&
+        isValidString(data.issueSummary, 2, 400) &&
+        isValidString(data.rootCause, 2, 500) &&
+        isValidString(data.improvementActivity, 2, 300) &&
+        isValidActivityList(data.costedActivities) &&
+        isValidActivityList(data.nonCostedActivities) &&
+        isValidString(data.arkasNote, 0, 500) &&
+        isValidString(data.timeline, 0, 80) &&
+        data.progressStatus in ['Belum Dimulai', 'Berjalan', 'Selesai'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isWorkspaceOwner(workspaceId) {
+      return exists(/databases/$(database)/documents/workspaces/$(workspaceId)) &&
+        get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId == request.auth.uid;
+    }
+
+    // --- Users Collection (PII Isolated) ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().role == 'operator' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) &&
+        isValidUserProfile(incoming()) && (
+          isAdmin() ||
+          (
+            isOwner(userId) &&
+            incoming().uid == existing().uid &&
+            incoming().email == existing().email &&
+            incoming().role == existing().role &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().updatedAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // --- Admins Registry (Read-only for self check, admin managed) ---
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list, write: if false;
+    }
+
+    // --- Workspaces Collection ---
+    match /workspaces/{workspaceId} {
+      allow get: if isValidId(workspaceId) && isSignedIn() && (
+        existing().ownerId == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.ownerId == request.auth.uid || isAdmin()
+      );
+      allow create: if isValidId(workspaceId) &&
+        isSignedIn() &&
+        isValidWorkspace(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(workspaceId) &&
+        isSignedIn() &&
+        isValidWorkspace(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'schoolName', 'npsn', 'academicYear', 'location',
+              'signatureDate', 'principalName', 'principalNip',
+              'seededTemplate', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(workspaceId) && isSignedIn() && (
+        existing().ownerId == request.auth.uid || isAdmin()
+      );
+
+      // --- RKT Items Subcollection (Master Gate Protected) ---
+      match /rktItems/{itemId} {
+        allow get: if isValidId(workspaceId) && isValidId(itemId) && isSignedIn() && (
+          (existing().ownerId == request.auth.uid && isWorkspaceOwner(workspaceId)) ||
+          isAdmin()
+        );
+        allow list: if isValidId(workspaceId) && isSignedIn() && (
+          resource.data.ownerId == request.auth.uid || isAdmin()
+        );
+        allow create: if isValidId(workspaceId) &&
+          isValidId(itemId) &&
+          isSignedIn() &&
+          isValidRktItem(incoming(), workspaceId) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time && (
+            isWorkspaceOwner(workspaceId) || isAdmin()
+          );
+        allow update: if isValidId(workspaceId) &&
+          isValidId(itemId) &&
+          isSignedIn() &&
+          isValidRktItem(incoming(), workspaceId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            isAdmin() ||
+            (
+              existing().ownerId == request.auth.uid &&
+              isWorkspaceOwner(workspaceId) && (
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'orderNo', 'indicator', 'indicatorScore', 'indicatorLevel',
+                  'issueSummary', 'rootCause', 'improvementActivity',
+                  'costedActivities', 'nonCostedActivities', 'arkasNote',
+                  'timeline', 'progressStatus', 'updatedAt'
+                ]) ||
+                incoming().diff(existing()).affectedKeys().hasOnly(['progressStatus', 'updatedAt'])
+              )
+            )
+          );
+        allow delete: if isValidId(workspaceId) && isValidId(itemId) && isSignedIn() && (
+          (existing().ownerId == request.auth.uid && isWorkspaceOwner(workspaceId)) ||
+          isAdmin()
+        );
+      }
+    }
+  }
+}

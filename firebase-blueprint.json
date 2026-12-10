@@ -1,0 +1,249 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil pengguna sekolah yang terautentikasi untuk pengelolaan RKT.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID pengguna Firebase Authentication"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Nama tampilan pengguna"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200,
+          "description": "Alamat email terverifikasi"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["operator", "kepsek"],
+          "description": "Peran pengguna di satuan pendidikan"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan profil"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan profil"
+        }
+      },
+      "required": ["uid", "displayName", "email", "role", "createdAt", "updatedAt"]
+    },
+    "Workspace": {
+      "title": "Workspace",
+      "description": "Dokumen identitas satuan pendidikan dan lembar kerja RKT.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID pemilik lembar kerja RKT"
+        },
+        "schoolName": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200,
+          "description": "Nama Satuan Pendidikan"
+        },
+        "npsn": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 8,
+          "pattern": "^[0-9]{8}$",
+          "description": "Nomor Pokok Sekolah Nasional (8 digit)"
+        },
+        "academicYear": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 10,
+          "description": "Tahun perencanaan RKT"
+        },
+        "location": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Lokasi penandatanganan dokumen"
+        },
+        "signatureDate": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 60,
+          "description": "Tanggal pengesahan RKT"
+        },
+        "principalName": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Nama Kepala Satuan Pendidikan"
+        },
+        "principalNip": {
+          "type": "string",
+          "maxLength": 50,
+          "description": "NIP Kepala Satuan Pendidikan"
+        },
+        "seededTemplate": {
+          "type": "boolean",
+          "description": "Penanda apakah data bawaan sudah pernah diimpor"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan dokumen"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan terakhir"
+        }
+      },
+      "required": [
+        "ownerId",
+        "schoolName",
+        "npsn",
+        "academicYear",
+        "location",
+        "signatureDate",
+        "principalName",
+        "principalNip",
+        "seededTemplate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RktItem": {
+      "title": "RktItem",
+      "description": "Satu baris kegiatan prioritas pada Lembar Kerja RKT (IRB + ARKAS).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID pemilik baris RKT"
+        },
+        "workspaceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID lembar kerja induk"
+        },
+        "orderNo": {
+          "type": "integer",
+          "description": "Nomor urut kegiatan pada tabel RKT"
+        },
+        "indicator": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200,
+          "description": "Nama indikator Rapor Pendidikan / prioritas layanan"
+        },
+        "indicatorScore": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Capaian Rapor Pendidikan (mis. 10,81% atau 54,51)"
+        },
+        "indicatorLevel": {
+          "type": "string",
+          "enum": ["Kurang", "Sedang", "Baik", "Operasional"],
+          "description": "Kategori capaian indikator"
+        },
+        "issueSummary": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 400,
+          "description": "Ringkasan masalah pada kolom Identifikasi"
+        },
+        "rootCause": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 500,
+          "description": "Akar masalah yang ingin diperbaiki"
+        },
+        "improvementActivity": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 300,
+          "description": "Nama Kegiatan Benahi"
+        },
+        "costedActivities": {
+          "type": "array",
+          "description": "Daftar rincian implementasi yang membutuhkan biaya (ARKAS: Ya)"
+        },
+        "nonCostedActivities": {
+          "type": "array",
+          "description": "Daftar rincian implementasi tanpa biaya (ARKAS: Tidak)"
+        },
+        "arkasNote": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Catatan rincian kegiatan ARKAS terkait"
+        },
+        "timeline": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Jadwal pelaksanaan (mis. Feb - Des 2027)"
+        },
+        "progressStatus": {
+          "type": "string",
+          "enum": ["Belum Dimulai", "Berjalan", "Selesai"],
+          "description": "Status pelaksanaan kegiatan"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan baris"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan terakhir"
+        }
+      },
+      "required": [
+        "ownerId",
+        "workspaceId",
+        "orderNo",
+        "indicator",
+        "indicatorScore",
+        "indicatorLevel",
+        "issueSummary",
+        "rootCause",
+        "improvementActivity",
+        "costedActivities",
+        "nonCostedActivities",
+        "arkasNote",
+        "timeline",
+        "progressStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Profil pengguna sekolah yang terisolasi per UID"
+    },
+    "/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/Workspace" },
+      "description": "Metadata identitas sekolah dan konfigurasi lembar RKT"
+    },
+    "/workspaces/{workspaceId}/rktItems/{itemId}": {
+      "schema": { "$ref": "#/entities/RktItem" },
+      "description": "Baris kegiatan RKT milik lembar kerja sekolah tertentu"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "RKT Digital — SMA Negeri 14 Kota Tidore Kepulauan",
+  "description": "Aplikasi Manajemen Lembar Rencana Kerja Tahunan (RKT) Berbasis Data (PBD) dengan kerangka Identifikasi, Refleksi, Benahi (IRB) dan integrasi ARKAS untuk SMA Negeri 14 Kota Tidore Kepulauan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
